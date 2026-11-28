@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050814">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<title>COSMOS · En Vivo</title>
+<style>
+  :root{--bg:#050814;--card:#0d1428;--line:rgba(56,189,248,.18);--cyan:#38bdf8;--blue:#2563eb;--amber:#f59e0b;--green:#10b981;--txt:#f1f5f9;--muted:#94a3b8}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(13,20,40,.9);border-bottom:1px solid var(--line);gap:8px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.6px;font-size:15px}
+  .pulse-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:hb 2.2s infinite}
+  @keyframes hb{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.65}}
+  .meta-sub{font-size:11px;color:var(--muted);font-weight:500}
+  .mode-btn{border:1px solid var(--line);background:#0f1d3a;color:var(--txt);padding:7px 12px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .mode-btn.discreet{background:#2a1810;border-color:rgba(245,158,11,.45);color:#fcd34d}
+  .layout{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .main-col{flex:1;display:flex;flex-direction:column;min-height:0}
+  .orb-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 10px 6px;flex-shrink:0}
+  .orb{width:112px;height:112px;border-radius:50%;cursor:pointer;position:relative;background:radial-gradient(circle at 38% 35%,#bae6fd 0%,#38bdf8 26%,#1d4ed8 62%,#090d24 100%);box-shadow:0 0 32px rgba(56,189,248,.42),inset 0 0 22px rgba(255,255,255,.35);transition:transform .2s,box-shadow .25s}
+  .orb.listening{animation:breathe 2.6s ease-in-out infinite;box-shadow:0 0 42px rgba(16,185,129,.65),inset 0 0 24px rgba(167,243,208,.55);background:radial-gradient(circle at 38% 35%,#d1fae5 0%,#10b981 35%,#065f46 72%,#051b14 100%)}
+  .orb.thinking{animation:spinPulse 1.2s linear infinite;box-shadow:0 0 44px rgba(245,158,11,.7);background:radial-gradient(circle at 38% 35%,#fef3c7 0%,#f59e0b 38%,#78350f 75%,#180d04 100%)}
+  .orb.speaking{animation:talkWave .55s ease-in-out infinite alternate;box-shadow:0 0 52px rgba(56,189,248,.85)}
+  @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  @keyframes spinPulse{0%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.06) rotate(180deg)}100%{transform:scale(1) rotate(360deg)}}
+  @keyframes talkWave{0%{transform:scale(1)}100%{transform:scale(1.13)}}
+  .orb-hint{margin-top:7px;font-size:12px;color:var(--muted);text-align:center;min-height:17px}
+  .chat-box{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:9px}
+  .msg{max-width:86%;padding:10px 13px;border-radius:16px;font-size:14.5px;line-height:1.42;word-wrap:break-word}
+  .msg.user{align-self:flex-end;background:linear-gradient(135deg,#1d4ed8,#1e40af);color:#fff;border-bottom-right-radius:4px}
+  .msg.assistant{align-self:flex-start;background:var(--card);border:1px solid var(--line);color:var(--txt);border-bottom-left-radius:4px}
+  .composer{display:flex;gap:8px;padding:9px 12px;background:rgba(13,20,40,.95);border-top:1px solid var(--line);align-items:center}
+  .composer input{flex:1;background:#070c1a;border:1px solid var(--line);color:var(--txt);padding:11px 14px;border-radius:999px;font-size:15px;outline:none}
+  .icon-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#102042;color:var(--txt);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .icon-btn.send{background:var(--blue);border-color:var(--cyan)}
+  .side-col{background:#080e1f;border-top:1px solid var(--line);max-height:34dvh;overflow-y:auto}
+  .drawer-hdr{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;font-size:12px;font-weight:700;color:var(--cyan);cursor:pointer}
+  .drawer-body{padding:0 14px 12px;display:none;flex-direction:column;gap:7px}
+  .drawer-body.open{display:flex}
+  .fogon{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:12.5px}
+  .fogon b{color:#e2e8f0;display:block;margin-bottom:2px}
+  .fogon span{color:var(--muted);font-size:11.5px}
+  @media(min-width:690px){
+    .layout{flex-direction:row}
+    .side-col{width:330px;max-height:none;border-top:none;border-left:1px solid var(--line)}
+    .drawer-body{display:flex!important;padding-top:6px}
+    .orb{width:136px;height:136px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand"><span class="pulse-dot"></span>COSMOS <span id="hbTag" class="meta-sub">· conectando...</span></div>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <button id="handsFreeBtn" class="mode-btn" onclick="toggleHandsFree()">🎙️ Manos Libres: OFF</button>
+    <button id="modeBtn" class="mode-btn" onclick="toggleDiscreet()">🟢 En Vivo</button>
+  </div>
+</header>
+<div class="layout">
+  <div class="main-col">
+    <div class="orb-stage">
+      <div id="orb" class="orb" onclick="handleOrbTap()"></div>
+      <div id="orbHint" class="orb-hint">Toca el Orbe para hablar o escribe abajo</div>
+    </div>
+    <div id="chatBox" class="chat-box"></div>
+    <div class="composer">
+      <button class="icon-btn" onclick="handleOrbTap()" title="Hablar">🎙️</button>
+      <input id="txtIn" type="text" placeholder="Escribe o habla con Cosmos..." autocomplete="off" onkeydown="if(event.key==='Enter')sendText()">
+      <button class="icon-btn send" onclick="sendText()" title="Enviar">➤</button>
+    </div>
+  </div>
+  <aside class="side-col">
+    <div class="drawer-hdr" onclick="document.getElementById('drawerBody').classList.toggle('open')">
+      <span>🔥 EN LOS FOGONES & SANTUARIO VITAL</span>
+      <span id="fogonCount">▾</span>
+    </div>
+    <div id="drawerBody" class="drawer-body">
+      <div id="vitalBox" class="fogon"><b>💓 Pulso Vital</b><span>Cargando latido...</span></div>
+      <div id="fogonesList"></div>
+    </div>
+  </aside>
+</div>
+<script>
+
+const BEACON_TOPIC = "csm_npp_46a6a3a121d6edc8a83664aa";
+const XOR_KEY = "868bf41962646180df1e16baa8ac1265";
+const BOOT_HEX = "50424c12150e1e16435e4246575c1544160f53105f534f05084b02164241535115575e1603461f4d444b555859445c56080743001f550d0c";
+function decodeHexXor(h, k) {
+  if (!h) return "";
+  const kb = new TextEncoder().encode(k), out = new Uint8Array(h.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.substr(i * 2, 2), 16) ^ kb[i % kb.length];
+  return new TextDecoder().decode(out);
+}
+let API_BASE = localStorage.getItem("cosmos_api_base") || decodeHexXor(BOOT_HEX, XOR_KEY);
+async function probeBase(u) {
+  if (!u) return false;
+  try { const c = new AbortController(); setTimeout(() => c.abort(), 3200); const r = await fetch(u + "/health", { signal: c.signal }); return r.ok; }
+  catch (e) { return false; }
+}
+async function ensureApiBase() {
+  if (await probeBase(API_BASE)) return API_BASE;
+  const boot = decodeHexXor(BOOT_HEX, XOR_KEY);
+  if (boot && boot !== API_BASE && await probeBase(boot)) { API_BASE = boot; localStorage.setItem("cosmos_api_base", API_BASE); return API_BASE; }
+  try {
+    const r = await fetch("https://ntfy.sh/" + BEACON_TOPIC + "/json?poll=1&since=720h");
+    const lines = (await r.text()).trim().split("\n").reverse();
+    for (const ln of lines) {
+      const j = JSON.parse(ln);
+      if (j.event === "message" && j.message) {
+        const cand = decodeHexXor(j.message.trim(), XOR_KEY);
+        if (cand.startsWith("https://") && await probeBase(cand)) { API_BASE = cand; localStorage.setItem("cosmos_api_base", API_BASE); return API_BASE; }
+      }
+    }
+  } catch (e) {}
+  return API_BASE;
+}
+async function apiFetch(path, opts) {
+  if (!API_BASE) await ensureApiBase();
+  try { return await fetch(API_BASE + path, opts); }
+  catch (e) { await ensureApiBase(); return await fetch(API_BASE + path, opts); }
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
+
+let isDiscreet = false, handsFree = false, isListening = false, isSpeaking = false;
+let currentAudio = null, recog = null, renderedCount = 0;
+const orbEl = document.getElementById('orb'), hintEl = document.getElementById('orbHint'), chatBox = document.getElementById('chatBox');
+
+function setOrb(st, msg){
+  orbEl.className = 'orb ' + (st || '');
+  if(msg) hintEl.textContent = msg;
+}
+function addBubble(role, text){
+  if(!text) return;
+  const d = document.createElement('div');
+  d.className = 'msg ' + (role === 'user' ? 'user' : 'assistant');
+  d.textContent = text;
+  chatBox.appendChild(d);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+function stopCurrentAudio(){
+  if(currentAudio){ try{ currentAudio.pause(); currentAudio.src=''; }catch(e){} currentAudio = null; }
+  if(window.speechSynthesis) window.speechSynthesis.cancel();
+  isSpeaking = false;
+}
+async function speakOnFold(text){
+  if(isDiscreet || !text) { setOrb('', isDiscreet ? '🔇 Modo Discreto (solo texto)' : 'Toca el Orbe para hablar'); return; }
+  stopCurrentAudio();
+  isSpeaking = true;
+  setOrb('speaking', '🔊 Hablando Cosmos (toca el Orbe para cortar)');
+  try{
+    const r = await apiFetch('/api/tts', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text})});
+    const ct = r.headers.get('content-type') || '';
+    if(r.ok && ct.includes('audio')){
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      currentAudio = new Audio(url);
+      currentAudio.onended = () => {
+        isSpeaking = false; URL.revokeObjectURL(url);
+        if(handsFree && !isDiscreet) setTimeout(()=>startVoiceCapture(), 450);
+        else setOrb('', 'Toca el Orbe para responder');
+      };
+      await currentAudio.play();
+      return;
+    }
+  }catch(e){}
+  isSpeaking = false;
+  setOrb('', 'Toca el Orbe para hablar');
+}
+async function dispatchMessage(text, fromVoice){
+  const clean = (text || '').trim();
+  if(!clean) return;
+  stopCurrentAudio();
+  addBubble('user', clean);
+  setOrb('thinking', '🧠 Pensando...');
+  try{
+    const r = await apiFetch('/api/chat', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message: clean, channel: 'fold7_movil', speak: false, audible: false})
+    });
+    const j = await r.json();
+    const reply = j.reply || j.response || (j.ring3 && j.ring3.reply) || 'Listo.';
+    addBubble('assistant', reply);
+    if((fromVoice || !isDiscreet) && !isDiscreet){ await speakOnFold(reply); }
+    else { setOrb('', isDiscreet ? '🔇 Modo Discreto activo' : 'Toca el Orbe para hablar'); }
+  }catch(e){
+    addBubble('assistant', '⚠️ Reconectando con el Mac...');
+    setOrb('', 'Reintentar');
+  }
+}
+function sendText(){
+  const inp = document.getElementById('txtIn');
+  const v = inp.value.trim();
+  if(!v) return;
+  inp.value = '';
+  dispatchMessage(v, false);
+}
+function initSpeech(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR) return null;
+  const r = new SR();
+  r.lang = 'es-ES'; r.interimResults = true; r.continuous = false;
+  let finalTranscript = '';
+  r.onstart = () => { isListening = true; finalTranscript = ''; setOrb('listening', '🎙️ Escuchándote...'); };
+  r.onresult = (ev) => {
+    let interim = '';
+    for(let i=ev.resultIndex; i<ev.results.length; i++){
+      if(ev.results[i].isFinal) finalTranscript += ev.results[i][0].transcript + ' ';
+      else interim += ev.results[i][0].transcript;
+    }
+    hintEl.textContent = (finalTranscript || interim || '🎙️ Escuchándote...').slice(0, 72);
+  };
+  r.onerror = () => { isListening = false; setOrb('', 'Toca el Orbe para hablar'); };
+  r.onend = () => {
+    isListening = false;
+    const sent = finalTranscript.trim();
+    if(sent) dispatchMessage(sent, true);
+    else setOrb('', 'Toca el Orbe para hablar');
+  };
+  return r;
+}
+function startVoiceCapture(){
+  if(isSpeaking) stopCurrentAudio();
+  if(!recog) recog = initSpeech();
+  if(!recog){ alert('Usa el micrófono del teclado o Chrome en Android.'); return; }
+  try{ recog.start(); }catch(e){}
+}
+function handleOrbTap(){
+  if(isSpeaking){ stopCurrentAudio(); startVoiceCapture(); return; }
+  if(isListening && recog){ try{ recog.stop(); }catch(e){} return; }
+  startVoiceCapture();
+}
+function toggleHandsFree(){
+  handsFree = !handsFree;
+  const b = document.getElementById('handsFreeBtn');
+  b.textContent = handsFree ? '🎙️ Manos Libres: ON' : '🎙️ Manos Libres: OFF';
+  if(handsFree && !isSpeaking && !isListening) startVoiceCapture();
+}
+async function toggleDiscreet(){
+  const want = !isDiscreet;
+  if(want) stopCurrentAudio();
+  try{
+    const r = await apiFetch('/api/discreet_mode', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({discreet: want})});
+    const j = await r.json();
+    applyDiscreetUI(!!j.discreet);
+  }catch(e){}
+}
+function applyDiscreetUI(d){
+  isDiscreet = d;
+  const b = document.getElementById('modeBtn');
+  b.textContent = d ? '🔇 Discreto' : '🟢 En Vivo';
+  b.className = 'mode-btn' + (d ? ' discreet' : '');
+}
+async function syncState(){
+  try{
+    const [dRes, bRes] = await Promise.all([apiFetch('/api/discreet_mode'), apiFetch('/api/autonomous_board')]);
+    if(dRes.ok){ const dj = await dRes.json(); applyDiscreetUI(!!dj.discreet); }
+    if(bRes.ok){
+      const bj = await bRes.json();
+      const sv = bj.santuario_vital || {};
+      if(sv.latidos_acumulados){
+        document.getElementById('hbTag').textContent = '· Latido #' + sv.latidos_acumulados + ' · ' + (sv.recuerdos_vitales_totales||2) + ' recuerdos';
+        document.getElementById('vitalBox').innerHTML = '<b>💓 Santuario Vital Inmortal</b><span>Génesis sellado · ' + (sv.ssd_libre_gb||'--') + ' GB libres · ' + (sv.hora_local||'') + '</span>';
+      }
+      const fogs = (sv.fogones_en_marcha || []);
+      const fl = document.getElementById('fogonesList');
+      fl.innerHTML = fogs.map(f => '<div class="fogon"><b>[Carril '+f.carril+'] '+f.titulo+'</b><span>'+(f.ultimo_paso || f.estado)+'</span></div>').join('');
+    }
+  }catch(e){}
+}
+async function loadRecentHistory(){
+  try{
+    const r = await apiFetch('/api/history');
+    if(!r.ok) return;
+    const j = await r.json();
+    const turns = (j.ring2 && j.ring2.turns) || j.turns || [];
+    if(turns.length && renderedCount === 0){
+      turns.slice(-10).forEach(t => addBubble(t.role === 'user' ? 'user' : 'assistant', t.content || t.text || ''));
+      renderedCount = turns.length;
+    }
+  }catch(e){}
+}
+loadRecentHistory(); syncState(); setInterval(syncState, 10000);
+</script>
+</body>
+</html>

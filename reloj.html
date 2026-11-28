@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>COSMOS Watch</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#000;color:#f8fafc;font-family:-apple-system,sans-serif;width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border-radius:50%;padding:14px;text-align:center}
+  .w-orb{width:54vw;height:54vw;max-width:150px;max-height:150px;border-radius:50%;background:radial-gradient(circle at 36% 34%,#bae6fd 0%,#38bdf8 30%,#1d4ed8 68%,#050814 100%);box-shadow:0 0 28px rgba(56,189,248,.6);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;letter-spacing:.8px;transition:transform .2s}
+  .w-orb.listen{background:radial-gradient(circle,#a7f3d0 0%,#10b981 55%,#064e3b 100%);box-shadow:0 0 34px #10b981;transform:scale(1.08)}
+  .w-orb.think{background:radial-gradient(circle,#fde68a 0%,#f59e0b 55%,#78350f 100%);animation:p .9s infinite alternate}
+  .w-orb.speak{box-shadow:0 0 38px #38bdf8;animation:p .45s infinite alternate}
+  @keyframes p{from{transform:scale(.96)}to{transform:scale(1.1)}}
+  .sub{margin-top:8px;font-size:11.5px;color:#cbd5e1;max-width:86vw;max-height:38px;overflow-y:auto;line-height:1.25}
+</style>
+</head>
+<body onclick="tapWatch()">
+  <div id="wo" class="w-orb">COSMOS</div>
+  <div id="ws" class="sub">Toca para hablar</div>
+<script>
+
+const BEACON_TOPIC = "csm_npp_46a6a3a121d6edc8a83664aa";
+const XOR_KEY = "868bf41962646180df1e16baa8ac1265";
+const BOOT_HEX = "50424c12150e1e16435e4246575c1544160f53105f534f05084b02164241535115575e1603461f4d444b555859445c56080743001f550d0c";
+function decodeHexXor(h, k) {
+  if (!h) return "";
+  const kb = new TextEncoder().encode(k), out = new Uint8Array(h.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.substr(i * 2, 2), 16) ^ kb[i % kb.length];
+  return new TextDecoder().decode(out);
+}
+let API_BASE = localStorage.getItem("cosmos_api_base") || decodeHexXor(BOOT_HEX, XOR_KEY);
+async function probeBase(u) {
+  if (!u) return false;
+  try { const c = new AbortController(); setTimeout(() => c.abort(), 3200); const r = await fetch(u + "/health", { signal: c.signal }); return r.ok; }
+  catch (e) { return false; }
+}
+async function ensureApiBase() {
+  if (await probeBase(API_BASE)) return API_BASE;
+  const boot = decodeHexXor(BOOT_HEX, XOR_KEY);
+  if (boot && boot !== API_BASE && await probeBase(boot)) { API_BASE = boot; localStorage.setItem("cosmos_api_base", API_BASE); return API_BASE; }
+  try {
+    const r = await fetch("https://ntfy.sh/" + BEACON_TOPIC + "/json?poll=1&since=720h");
+    const lines = (await r.text()).trim().split("\n").reverse();
+    for (const ln of lines) {
+      const j = JSON.parse(ln);
+      if (j.event === "message" && j.message) {
+        const cand = decodeHexXor(j.message.trim(), XOR_KEY);
+        if (cand.startsWith("https://") && await probeBase(cand)) { API_BASE = cand; localStorage.setItem("cosmos_api_base", API_BASE); return API_BASE; }
+      }
+    }
+  } catch (e) {}
+  return API_BASE;
+}
+async function apiFetch(path, opts) {
+  if (!API_BASE) await ensureApiBase();
+  try { return await fetch(API_BASE + path, opts); }
+  catch (e) { await ensureApiBase(); return await fetch(API_BASE + path, opts); }
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
+
+let aud=null, rec=null, busy=false, listening=false;
+const wo=document.getElementById('wo'), ws=document.getElementById('ws');
+function stopAll(){ if(aud){try{aud.pause();aud.src='';}catch(e){} aud=null;} busy=false; }
+async function askWatch(q){
+  wo.className='w-orb think'; ws.textContent='Pensando...';
+  try{
+    const r=await apiFetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,channel:'galaxy_watch',speak:false,audible:false})});
+    const j=await r.json();
+    const rep=(j.reply||j.response||(j.ring3&&j.ring3.reply)||'Listo').slice(0,260);
+    ws.textContent=rep;
+    wo.className='w-orb speak'; busy=true;
+    const tr=await apiFetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:rep})});
+    if(tr.ok && (tr.headers.get('content-type')||'').includes('audio')){
+      const u=URL.createObjectURL(await tr.blob());
+      aud=new Audio(u);
+      aud.onended=()=>{busy=false;wo.className='w-orb';URL.revokeObjectURL(u);};
+      await aud.play();
+    }else{ busy=false; wo.className='w-orb'; }
+  }catch(e){ busy=false; wo.className='w-orb'; ws.textContent='Sin red'; }
+}
+function tapWatch(){
+  if(busy){ stopAll(); wo.className='w-orb'; ws.textContent='Silenciado · Toca para hablar'; return; }
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ const m=prompt('Dile a Cosmos:'); if(m) askWatch(m); return; }
+  if(listening && rec){ try{rec.stop();}catch(e){} return; }
+  rec=new SR(); rec.lang='es-ES'; rec.interimResults=false;
+  let txt='';
+  rec.onstart=()=>{listening=true;wo.className='w-orb listen';ws.textContent='Habla ahora...';};
+  rec.onresult=(e)=>{txt=e.results[0][0].transcript;};
+  rec.onerror=()=>{listening=false;wo.className='w-orb';ws.textContent='Toca de nuevo';};
+  rec.onend=()=>{listening=false;if(txt.trim()) askWatch(txt.trim()); else {wo.className='w-orb';ws.textContent='Toca para hablar';}};
+  rec.start();
+}
+</script>
+</body>
+</html>
